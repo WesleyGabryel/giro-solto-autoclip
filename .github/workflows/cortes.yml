@@ -1,13 +1,17 @@
 name: Gerar cortes na nuvem
 on:
+  push:
+    paths:
+      - ".github/workflows/cortes.yml"
   workflow_dispatch:
     inputs:
       youtube_url:
-        description: "URL do video ou live finalizada do YouTube (uso autorizado)"
-        required: true
+        description: "URL do YouTube (opcional; vazio processa os dois links configurados)"
+        required: false
+        default: ""
         type: string
       max_clips:
-        description: "Quantidade maxima de cortes"
+        description: "Cortes por video"
         required: true
         default: "4"
         type: choice
@@ -18,6 +22,14 @@ jobs:
   gerar:
     runs-on: ubuntu-latest
     timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - video: "POmh7-V6zqg"
+            url: "https://www.youtube.com/watch?v=POmh7-V6zqg"
+          - video: "yXXIwrtoeBU"
+            url: "https://www.youtube.com/watch?v=yXXIwrtoeBU"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -26,20 +38,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Instalar dependencias
+      - name: Instalar ferramentas
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y ffmpeg
           python -m pip install -U "yt-dlp[default]" yt-dlp-ejs
-      - name: Baixar e criar cortes
+      - name: Criar cortes
         env:
-          VIDEO_URL: ${{ inputs.youtube_url }}
-          MAX_CLIPS: ${{ inputs.max_clips }}
+          VIDEO_URL: ${{ inputs.youtube_url || matrix.url }}
+          MAX_CLIPS: ${{ inputs.max_clips || '4' }}
         run: python scripts/cortes.py
-      - name: Disponibilizar cortes e relatorio
+      - name: Guardar cortes para revisao
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: cortes-verticais
+          name: cortes-${{ matrix.video }}
           path: output/
           retention-days: 3
-          if-no-files-found: error
+          if-no-files-found: warn
