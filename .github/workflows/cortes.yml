@@ -1,0 +1,45 @@
+name: Gerar cortes na nuvem
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_url:
+        description: "URL do video ou live finalizada do YouTube (uso autorizado)"
+        required: true
+        type: string
+      max_clips:
+        description: "Quantidade maxima de cortes"
+        required: true
+        default: "4"
+        type: choice
+        options: ["2", "4", "6"]
+permissions:
+  contents: read
+jobs:
+  gerar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Instalar dependencias
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          python -m pip install -U "yt-dlp[default]" yt-dlp-ejs
+      - name: Baixar e criar cortes
+        env:
+          VIDEO_URL: ${{ inputs.youtube_url }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+        run: python scripts/cortes.py
+      - name: Disponibilizar cortes e relatorio
+        uses: actions/upload-artifact@v4
+        with:
+          name: cortes-verticais
+          path: output/
+          retention-days: 3
+          if-no-files-found: error
